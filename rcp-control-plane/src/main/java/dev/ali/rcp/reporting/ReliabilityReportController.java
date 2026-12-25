@@ -21,15 +21,18 @@ import java.util.UUID;
 @RequestMapping("/api/monitors/{monitorId}/reliability-report")
 public class ReliabilityReportController {
     private final ReliabilityReportService service;
+    private final RecentReliabilityReports recentReports;
     private final ReliabilityReportHtmlRenderer htmlRenderer;
     private final ReliabilityReportCsvWriter csvWriter;
 
     public ReliabilityReportController(
             ReliabilityReportService service,
+            RecentReliabilityReports recentReports,
             ReliabilityReportHtmlRenderer htmlRenderer,
             ReliabilityReportCsvWriter csvWriter
     ) {
         this.service = service;
+        this.recentReports = recentReports;
         this.htmlRenderer = htmlRenderer;
         this.csvWriter = csvWriter;
     }
@@ -44,7 +47,7 @@ public class ReliabilityReportController {
             Authentication authentication
     ) {
         ReportWindow window = ReportWindow.resolve(from, to, days);
-        return service.generate(authentication.getName(), monitorId, window.from(), window.to(), sloTargetPercent);
+        return recentReports.generate(authentication.getName(), monitorId, window, sloTargetPercent);
     }
 
     @GetMapping(value = "/html", produces = MediaType.TEXT_HTML_VALUE)
