@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../apiError";
@@ -318,6 +318,27 @@ describe("loading, failing and empty states", () => {
     page();
     expect(await screen.findByText("10m 0s")).toBeInTheDocument();
     expect(screen.queryByText("No incidents recorded in this period")).not.toBeInTheDocument();
+  });
+});
+
+describe("refresh rates", () => {
+  it("polls live status every ten seconds but the reports only once a minute", async () => {
+    vi.useFakeTimers();
+    try {
+      page();
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      const reports = vi.mocked(reliabilityReport).mock.calls.length;
+      const histories = vi.mocked(monitorHistory).mock.calls.length;
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(50_000); });
+      expect(reliabilityReport).toHaveBeenCalledTimes(reports);
+      expect(monitorHistory).toHaveBeenCalledTimes(histories + 5);
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+      expect(vi.mocked(reliabilityReport).mock.calls.length).toBeGreaterThan(reports);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

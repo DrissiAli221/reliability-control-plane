@@ -46,6 +46,8 @@ import { CoverageNote, ErrorState, LiveIndicator, Metric } from "./MonitorsPage"
 /** The availability panel shows this many days; the history is fetched for the longest window so the tiles can use it too. */
 const HISTORY_DAYS = 45;
 const HISTORY_FETCH_DAYS = 90;
+/** A report reads up to 90 days of checks and barely moves between two checks, so it refreshes less often than live status. */
+const REPORT_REFRESH_MS = 60_000;
 const INCIDENT_LIMIT = 5;
 
 type FoundDetail = {
@@ -111,10 +113,10 @@ export function MonitorDetailPage() {
     const [evidence, full] = await Promise.all([availability(monitorId, windowDays), reliabilityReport(monitorId, windowDays)]);
     return { monitorId, days: windowDays, availability: evidence, report: full };
   }, [monitorId, windowDays]);
-  const windowed = useLiveData(loadWindow, 10_000);
+  const windowed = useLiveData(loadWindow, REPORT_REFRESH_MS);
   const windowData = windowed.data?.monitorId === monitorId ? windowed.data : null;
   const shown = windowInfo(windowData?.days ?? windowDays);
-  // Only a change of period counts as "updating"; the ten-second refresh of the same period stays quiet.
+  // Only a change of period counts as "updating"; the regular refresh of the same period stays quiet.
   const updating = windowed.loading && (windowData == null ? windowed.data == null : windowData.days !== windowDays);
   // A failure stays on screen (and the numbers stay dimmed) until a response actually succeeds; a retry in flight
   // only changes the wording, so "Try again" never makes stale numbers look current.
@@ -130,9 +132,9 @@ export function MonitorDetailPage() {
   // The latency chart's incident lane covers the chart's own range, so it has its own report and does not follow
   // the report period (a shorter period would otherwise drop the markers the chart still has room for).
   const loadChartIncidents = useCallback(() => reliabilityReport(monitorId, latencyRange === 24 ? 1 : 7), [monitorId, latencyRange]);
-  const chartReport = useLiveData(loadChartIncidents, 10_000);
+  const chartReport = useLiveData(loadChartIncidents, REPORT_REFRESH_MS);
   const now = useNow();
-  // Rebuilt only when the report changes (every 10 s), not on each one-second tick, so the chart's incident spans stay stable.
+  // Rebuilt only when the report changes (once a minute), not on each one-second tick, so the chart's incident spans stay stable.
   const report = windowData?.report;
   const incidents = useMemo(() => pairIncidents(report), [report]);
   const chartData = chartReport.data;
